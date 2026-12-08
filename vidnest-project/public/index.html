@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#25215f"><title>VidNest — Video Assistant</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="#dashboard"><span class="brand-mark">▶</span><strong>VidNest</strong><small>Video Assistant</small></a>
+    <nav class="nav-list" aria-label="Main navigation">
+      <a class="nav-link active" href="#dashboard" data-view="dashboard"><span>⌂</span>Dashboard</a>
+      <a class="nav-link" href="#chat" data-view="chat"><span>☏</span>Chat Assistant</a>
+      <a class="nav-link" href="#tools" data-view="tools"><span>🔧</span>Video Tools</a>
+      <a class="nav-link" href="#downloads" data-view="downloads"><span>⇩</span>Downloads</a>
+      <a class="nav-link" href="#settings" data-view="settings"><span>⚙</span>Settings</a>
+      <a class="nav-link" href="#help" data-view="help"><span>ⓘ</span>Help &amp; Support</a>
+    </nav>
+    <div class="pro-card"><div class="crown">♛</div><b>Upgrade to Pro</b><p>Unlock more features and premium tools.</p><button class="pro-button" id="proBtn">Go Pro →</button></div>
+    <div class="sidebar-status"><i></i> Online</div>
+  </aside>
+
+  <main class="main-area" id="dashboard">
+    <header class="topbar"><div><h1>Welcome to VidNest <span>👋</span></h1><p>Upload a video link, preview it and get started with AI assistance</p></div><div class="top-actions"><button class="icon-button" id="notifications" aria-label="Notifications">♧<em>2</em></button><button class="avatar" id="profile">A</button></div></header>
+    <div class="workspace">
+      <section class="left-column">
+        <form class="link-form" id="linkForm"><span class="link-symbol">↗</span><input id="videoUrl" type="url" placeholder="Enter your video Link" aria-label="Video URL"><button class="primary-button" type="submit"><span>▶</span> Load Video</button></form>
+        <div class="video-card"><div class="video-stage" id="videoStage"><div class="empty-state"><div class="empty-icon">▶</div><h3>Your video preview</h3><p>Paste a direct video URL above or upload a video file below.</p></div><video id="videoPlayer" controls playsinline hidden></video></div><div class="video-meta"><div><strong id="videoTitle">No video loaded</strong><small id="videoSub">MP4, MOV, WEBM and more</small></div><label class="upload-button">＋ Upload video<input type="file" id="videoFile" accept="video/*,.mkv,.avi" hidden></label></div></div>
+        <div class="download-strip"><div class="download-icon">⇩</div><div class="download-copy"><strong id="downloadTitle">Ready to Download!</strong><span id="downloadText">Load or upload a video to get started.</span></div><a class="primary-button disabled" id="downloadBtn" href="#" download aria-disabled="true">⇩ &nbsp; Download Video</a></div>
+        <section class="quick-section"><h2><span>ϟ</span> Quick Features</h2><div class="feature-grid">
+          <button class="feature-card" data-tool="trim"><span class="feature-icon">✂</span><b>Trim Video</b><small>Cut your video</small></button>
+          <button class="feature-card" data-tool="captions"><span class="feature-icon">✧</span><b>Add Captions</b><small>Generate subtitles</small></button>
+          <button class="feature-card" data-tool="convert"><span class="feature-icon">▤</span><b>Convert Format</b><small>MP4, MOV, etc.</small></button>
+          <button class="feature-card" data-tool="enhance"><span class="feature-icon">✧</span><b>Enhance Video</b><small>Improve quality</small></button>
+        </div></section>
+      </section>
+      <section class="right-column">
+        <div class="doubt-banner"><div class="question-bubble">?</div><div><strong>Any Doubt in this Video?</strong><span>Ask your question here and chat about the video.</span></div><div class="banner-arrow">↘</div></div>
+        <section class="chat-card" id="chatPanel"><div class="chat-header"><div class="bot-icon">▣</div><strong>AI Chat Assistant</strong><span class="online-dot"></span><small>Online</small><button id="expandChat" title="Expand chat">⤢</button></div><div class="chat-messages" id="chatMessages"><div class="message-row"><div class="bot-avatar">▣</div><div class="message bot-message">Hi! 👋<br>Ask me anything about this video.<br>I'm here to help!</div></div></div><form class="chat-input-row" id="chatForm"><button type="button" class="attach-button" id="attachBtn" title="Attach a file">⌁</button><input id="chatQuestion" placeholder="Type your question..." autocomplete="off"><button class="send-button" type="submit" aria-label="Send message">➤</button></form></section>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="toolModal" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="closeModal" aria-label="Close">×</button><div class="modal-kicker">VIDNEST VIDEO TOOLS</div><h2 id="modalTitle">Video tool</h2><p id="modalDescription">Select your processing options.</p><div id="modalFields"></div><div class="modal-actions"><span id="toolStatus" role="status"></span><button class="primary-button" id="runTool">Run Tool</button></div></section></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js"></script>
+</body></html>
