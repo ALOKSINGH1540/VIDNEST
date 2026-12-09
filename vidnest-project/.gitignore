@@ -1,7 +1,9 @@
+
 node_modules/
 .env
-uploads/*
-!uploads/.gitkeep
-processed/*
-!processed/.gitkeep
+.env.*
+!.env.example
+uploads/
+processed/
 *.log
+.DS_Store
