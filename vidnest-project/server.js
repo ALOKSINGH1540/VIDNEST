@@ -208,33 +208,67 @@ app.post('/api/process/captions', async (req, res) => {
 app.post('/api/chat', async (req, res) => {
   const question = String(req.body.question || '').trim();
   if (!question) return res.status(400).json({ error: 'Type a question first.' });
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({
+      error: 'Gemini API key is missing. Add GEMINI_API_KEY in Render Environment Variables.'
+    });
+  }
+
   const videoName = String(req.body.videoName || 'the current video').slice(0, 200);
   const filename = req.body.filename ? String(req.body.filename) : '';
-  const model = process.env.OLLAMA_MODEL || 'qwen2.5:3b';
   let transcript = '';
+
   if (filename) {
     try {
       const input = safeInput(filename);
       const transcriptPath = path.join(PROCESSED, `${path.basename(input, path.extname(input))}.txt`);
-      if (fs.existsSync(transcriptPath)) transcript = fs.readFileSync(transcriptPath, 'utf8').slice(0, 90000);
+      if (fs.existsSync(transcriptPath)) {
+        transcript = fs.readFileSync(transcriptPath, 'utf8').slice(0, 90000);
+      }
     } catch (_) {}
   }
+
   try {
     const system = transcript
       ? `You are VidNest, a video-understanding assistant. Answer using the supplied transcript of the current video. The video is titled: ${videoName}. Be accurate, detailed when useful, and answer in the user's language. If a detail is not present in the transcript, say that it is not clear from the available audio transcript; never invent scenes, visuals, or facts.\n\nVIDEO TRANSCRIPT:\n${transcript}`
-      : `You are VidNest's helpful assistant. The current video is: ${videoName}. No transcript is available. Do not pretend you watched or understood the video's content. Explain that content-aware answers require a transcript and give setup guidance if asked.`;
-    const response = await fetch(process.env.OLLAMA_URL || 'http://localhost:11434/api/chat', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, stream: false, messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: question }
-      ] })
+      : `You are VidNest's helpful assistant. The current video is: ${videoName}. No transcript is available. Do not pretend you watched or understood the video's content. Explain that content-aware answers require a transcript.`;
+
+    const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: question }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+      })
     });
-    if (!response.ok) throw new Error(`Ollama returned ${response.status}`);
-    const data = await response.json();
-    return res.json({ answer: data.message?.content || 'I could not create a response.', videoAware: Boolean(transcript) });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = data.error?.message || `Gemini API returned HTTP ${response.status}`;
+      throw new Error(detail);
+    }
+
+    const answer = (data.candidates?.[0]?.content?.parts || [])
+      .map(part => part.text || '')
+      .join('\n')
+      .trim();
+
+    if (!answer) {
+      throw new Error('Gemini returned an empty response. Try asking again.');
+    }
+
+    return res.json({ answer, videoAware: Boolean(transcript) });
   } catch (e) {
-    res.status(503).json({ error: `AI chat could not connect to Ollama. Start Ollama and run: ollama pull ${model}. Details: ${e.message}` });
+    res.status(503).json({ error: `AI chat request failed: ${e.message}` });
   }
 });
 
