@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="icon" href="data:,">
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#25215f"><title>VidNest — Video Assistant</title>
   <link rel="stylesheet" href="styles.css">
@@ -26,8 +27,8 @@
     <div class="workspace">
       <section class="left-column">
         <form class="link-form" id="linkForm"><span class="link-symbol">↗</span><input id="videoUrl" type="url" placeholder="Enter your video Link" aria-label="Video URL"><button class="primary-button" type="submit"><span>▶</span> Load Video</button></form>
-        <div class="video-card"><div class="video-stage" id="videoStage"><div class="empty-state"><div class="empty-icon">▶</div><h3>Your video preview</h3><p>Paste a direct video URL above or upload a video file below.</p></div><video id="videoPlayer" controls playsinline hidden></video></div><div class="video-meta"><div><strong id="videoTitle">No video loaded</strong><small id="videoSub">MP4, MOV, WEBM and more</small></div><label class="upload-button">＋ Upload video<input type="file" id="videoFile" accept="video/*,.mkv,.avi" hidden></label></div></div>
-        <div class="download-strip"><div class="download-icon">⇩</div><div class="download-copy"><strong id="downloadTitle">Ready to Download!</strong><span id="downloadText">Load or upload a video to get started.</span></div><a class="primary-button disabled" id="downloadBtn" href="#" download aria-disabled="true">⇩ &nbsp; Download Video</a></div>
+        <div class="video-card"><div class="video-stage" id="videoStage"><div class="empty-state"><div class="empty-icon">▶</div><h3>Your video preview</h3><p>Paste a video URL above or upload a video file below.</p></div><video id="videoPlayer" controls playsinline hidden></video><iframe id="embedPlayer" title="Video preview" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" hidden></iframe></div><div class="video-meta"><div><strong id="videoTitle">No video loaded</strong><small id="videoSub">MP4, MOV, WEBM and more</small></div><label class="upload-button">＋ Upload video<input type="file" id="videoFile" accept="video/*,.mkv,.avi" hidden></label></div></div>
+        <div class="download-strip"><div class="download-icon">⇩</div><div class="download-copy"><strong id="downloadTitle">Ready to Download!</strong><span id="downloadText">Load or upload a video to get started.</span></div><button class="primary-button disabled" id="downloadBtn" type="button" disabled>⇩ &nbsp; Download Video</button></div>
         <section class="quick-section"><h2><span>ϟ</span> Quick Features</h2><div class="feature-grid">
           <button class="feature-card" data-tool="trim"><span class="feature-icon">✂</span><b>Trim Video</b><small>Cut your video</small></button>
           <button class="feature-card" data-tool="captions"><span class="feature-icon">✧</span><b>Add Captions</b><small>Generate subtitles</small></button>
