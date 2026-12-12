@@ -1,5 +1,9 @@
 
-const $ = (s) => document.querySelector(s);
+/* =========================================
+   VIDNEST - COMPLETE APP.JS
+========================================= */
+
+const $ = (selector) => document.querySelector(selector);
 
 const videoPlayer = $('#videoPlayer');
 const embedPlayer = $('#embedPlayer');
@@ -10,33 +14,108 @@ let currentVideoName = 'Current video';
 let currentSourceUrl = null;
 let processedUrl = null;
 let activeTool = null;
-let toastTimer;
+
+let toastTimer = null;
 let transcriptPollTimer = null;
+let downloadInProgress = false;
+
+/* =========================================
+   TOAST NOTIFICATION
+========================================= */
 
 function toast(message) {
   const el = $('#toast');
+
   if (!el) return;
+
   el.textContent = message;
   el.classList.add('show');
+
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+
+  toastTimer = setTimeout(() => {
+    el.classList.remove('show');
+  }, 3600);
 }
+
+/* =========================================
+   DOWNLOAD BUTTON
+========================================= */
 
 function setDownloadEnabled(enabled) {
   const btn = $('#downloadBtn');
+
   if (!btn) return;
+
   btn.disabled = !enabled;
   btn.classList.toggle('disabled', !enabled);
 }
 
+/* =========================================
+   EMPTY VIDEO STATE
+========================================= */
+
 function showEmptyState() {
-  videoPlayer.pause();
-  videoPlayer.removeAttribute('src');
-  videoPlayer.hidden = true;
-  embedPlayer.removeAttribute('src');
-  embedPlayer.hidden = true;
-  $('.empty-state').hidden = false;
+  if (videoPlayer) {
+    videoPlayer.pause();
+    videoPlayer.removeAttribute('src');
+    videoPlayer.hidden = true;
+  }
+
+  if (embedPlayer) {
+    embedPlayer.removeAttribute('src');
+    embedPlayer.hidden = true;
+  }
+
+  if ($('.empty-state')) {
+    $('.empty-state').hidden = false;
+  }
 }
+
+/* =========================================
+   API REQUEST FUNCTION
+========================================= */
+
+async function apiJson(url, options = {}) {
+  const controller = new AbortController();
+
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, 15 * 60 * 1000);
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || `Request failed: ${response.status}`
+      );
+    }
+
+    return data;
+
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error(
+        'Request timed out. Please check the server logs.'
+      );
+    }
+
+    throw error;
+
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/* =========================================
+   VIDEO PREVIEW
+========================================= */
 
 function setPreview(kind, previewUrl, name, originalUrl = null) {
   clearInterval(transcriptPollTimer);
@@ -48,18 +127,24 @@ function setPreview(kind, previewUrl, name, originalUrl = null) {
   currentVideoName = name || 'Video preview';
   processedUrl = null;
 
-  videoPlayer.pause();
-  videoPlayer.removeAttribute('src');
-  videoPlayer.hidden = true;
+  if (videoPlayer) {
+    videoPlayer.pause();
+    videoPlayer.removeAttribute('src');
+    videoPlayer.hidden = true;
+  }
 
-  $('.empty-state').hidden = true;
+  if ($('.empty-state')) {
+    $('.empty-state').hidden = true;
+  }
 
   if (kind === 'youtube' || kind === 'instagram') {
     embedPlayer.src = previewUrl;
     embedPlayer.hidden = false;
+
   } else {
     embedPlayer.removeAttribute('src');
     embedPlayer.hidden = true;
+
     videoPlayer.src = previewUrl;
     videoPlayer.hidden = false;
     videoPlayer.load();
@@ -83,6 +168,10 @@ function setPreview(kind, previewUrl, name, originalUrl = null) {
 
   toast('Video preview loaded.');
 }
+
+/* =========================================
+   DOWNLOADED VIDEO
+========================================= */
 
 function setDownloadedVideo(result) {
   currentFilename = result.filename;
@@ -116,22 +205,32 @@ function setDownloadedVideo(result) {
   monitorTranscript(currentFilename);
 }
 
+/* =========================================
+   PARSE VIDEO URL
+========================================= */
+
 function parseVideoLink(raw) {
   const u = new URL(raw);
-  const host = u.hostname.toLowerCase().replace(/^www\./, '');
 
+  const host = u.hostname
+    .toLowerCase()
+    .replace(/^www\./, '');
+
+  // YouTube short URL
   if (host === 'youtu.be') {
     const id = u.pathname.split('/').filter(Boolean)[0];
 
     if (id) {
       return {
         kind: 'youtube',
-        embed: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`,
+        embed:
+          `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`,
         name: 'YouTube video'
       };
     }
   }
 
+  // YouTube normal URL
   if (
     host === 'youtube.com' ||
     host === 'm.youtube.com' ||
@@ -146,24 +245,30 @@ function parseVideoLink(raw) {
     if (id) {
       return {
         kind: 'youtube',
-        embed: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`,
+        embed:
+          `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`,
         name: 'YouTube video'
       };
     }
   }
 
+  // Instagram URL
   if (host === 'instagram.com' || host === 'instagr.am') {
-    const match = u.pathname.match(/^\/(p|reel|reels|tv)\/([^/]+)/i);
+    const match = u.pathname.match(
+      /^\/(p|reel|reels|tv)\/([^/]+)/i
+    );
 
     if (match) {
       return {
         kind: 'instagram',
-        embed: `https://www.instagram.com/${match[1]}/${match[2]}/embed`,
+        embed:
+          `https://www.instagram.com/${match[1]}/${match[2]}/embed`,
         name: 'Instagram video'
       };
     }
   }
 
+  // Direct video URL
   return {
     kind: 'direct',
     embed: raw,
@@ -171,21 +276,9 @@ function parseVideoLink(raw) {
   };
 }
 
-async function apiJson(url, options = {}) {
-  const response = await fetch(url, options);
-
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(
-      data.error || `Request failed with status ${response.status}`
-    );
-  }
-
-  return data;
-}
-
-// VIDEO URL PREVIEW
+/* =========================================
+   VIDEO URL FORM
+========================================= */
 
 $('#linkForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -221,11 +314,15 @@ $('#linkForm').addEventListener('submit', (e) => {
   }
 });
 
-// DOWNLOAD VIDEO
+/* =========================================
+   DOWNLOAD VIDEO
+========================================= */
 
 $('#downloadBtn').addEventListener('click', async () => {
 
-  // Already downloaded video
+  if (downloadInProgress) return;
+
+  // Download already saved video
   if (currentFilename) {
     const url = processedUrl || currentVideoUrl;
 
@@ -254,11 +351,13 @@ $('#downloadBtn').addEventListener('click', async () => {
 
   const btn = $('#downloadBtn');
 
+  downloadInProgress = true;
+
   btn.disabled = true;
   btn.textContent = 'Downloading...';
 
   $('#downloadText').textContent =
-    'Connecting to video downloader...';
+    'Connecting to video downloader. Please wait...';
 
   try {
 
@@ -275,7 +374,9 @@ $('#downloadBtn').addEventListener('click', async () => {
     });
 
     if (!result.filename || !result.url) {
-      throw new Error('Server did not return a valid video file.');
+      throw new Error(
+        'Server did not return a valid video file.'
+      );
     }
 
     setDownloadedVideo(result);
@@ -290,16 +391,22 @@ $('#downloadBtn').addEventListener('click', async () => {
 
     toast('Download failed: ' + error.message);
 
-    setDownloadEnabled(true);
-
   } finally {
+
+    downloadInProgress = false;
 
     btn.textContent = '⇩ Download Video';
 
+    btn.disabled = !currentFilename && !currentSourceUrl;
+
+    btn.classList.toggle('disabled', btn.disabled);
   }
+
 });
 
-// UPLOAD VIDEO
+/* =========================================
+   UPLOAD VIDEO
+========================================= */
 
 $('#videoFile').addEventListener('change', async (e) => {
 
@@ -322,27 +429,36 @@ $('#videoFile').addEventListener('change', async (e) => {
       body: data
     });
 
+    if (!result.filename || !result.url) {
+      throw new Error('Invalid upload response from server.');
+    }
+
     setDownloadedVideo(result);
 
     toast('Video uploaded successfully.');
 
   } catch (error) {
 
-    console.error(error);
+    console.error('Upload failed:', error);
 
     toast(error.message);
 
-    $('#downloadText').textContent = 'Upload failed.';
+    $('#downloadText').textContent =
+      'Upload failed: ' + error.message;
 
     setDownloadEnabled(true);
 
-  }
+  } finally {
 
-  e.target.value = '';
+    e.target.value = '';
+
+  }
 
 });
 
-// TRANSCRIPT STATUS
+/* =========================================
+   TRANSCRIPT STATUS
+========================================= */
 
 function monitorTranscript(filename) {
 
@@ -351,9 +467,13 @@ function monitorTranscript(filename) {
   clearInterval(transcriptPollTimer);
 
   let attempts = 0;
+  let checking = false;
 
   const check = async () => {
 
+    if (checking) return;
+
+    checking = true;
     attempts++;
 
     try {
@@ -393,6 +513,10 @@ function monitorTranscript(filename) {
       clearInterval(transcriptPollTimer);
       transcriptPollTimer = null;
 
+    } finally {
+
+      checking = false;
+
     }
   };
 
@@ -417,33 +541,50 @@ function monitorTranscript(filename) {
   }, 3000);
 }
 
-// VIDEO TOOLS
+/* =========================================
+   VIDEO TOOLS CONFIGURATION
+========================================= */
 
 const toolConfig = {
 
   trim: {
     title: 'Trim Video',
     desc: 'Choose start time and duration.',
+
     fields: `
       <div class="field">
         <label for="trimStart">Start time (seconds)</label>
-        <input id="trimStart" type="number" min="0" step="0.1" value="0">
+        <input
+          id="trimStart"
+          type="number"
+          min="0"
+          step="0.1"
+          value="0"
+        >
       </div>
 
       <div class="field">
         <label for="trimDuration">Duration (seconds)</label>
-        <input id="trimDuration" type="number" min="0.1" value="10">
+        <input
+          id="trimDuration"
+          type="number"
+          min="0.1"
+          value="10"
+        >
       </div>
     `,
+
     endpoint: '/api/process/trim'
   },
 
   convert: {
     title: 'Convert Format',
     desc: 'Convert video format.',
+
     fields: `
       <div class="field">
         <label for="convertFormat">Output format</label>
+
         <select id="convertFormat">
           <option value="mp4">MP4</option>
           <option value="mov">MOV</option>
@@ -451,24 +592,33 @@ const toolConfig = {
         </select>
       </div>
     `,
+
     endpoint: '/api/process/convert'
   },
 
   enhance: {
     title: 'Enhance Video',
     desc: 'Improve video quality.',
+
     fields: '<p>Create an enhanced copy of your video.</p>',
+
     endpoint: '/api/process/enhance'
   },
 
   captions: {
     title: 'Generate Captions',
     desc: 'Generate subtitles using Whisper.',
+
     fields: '<p>Requires Whisper installed on the server.</p>',
+
     endpoint: '/api/process/captions'
   }
 
 };
+
+/* =========================================
+   OPEN VIDEO TOOL
+========================================= */
 
 function openTool(name) {
 
@@ -476,41 +626,66 @@ function openTool(name) {
     return toast('Download or upload a video first.');
   }
 
-  activeTool = name;
-
   const config = toolConfig[name];
 
+  if (!config) {
+    return toast('Unknown video tool.');
+  }
+
+  activeTool = name;
+
   $('#modalTitle').textContent = config.title;
+
   $('#modalDescription').textContent = config.desc;
+
   $('#modalFields').innerHTML = config.fields;
 
   $('#toolStatus').textContent = '';
+
   $('#runTool').disabled = false;
+
   $('#runTool').textContent = 'Run Tool';
 
   $('#toolModal').hidden = false;
-
 }
+
+/* =========================================
+   TOOL BUTTONS
+========================================= */
 
 document.querySelectorAll('[data-tool]').forEach(btn => {
 
   btn.addEventListener('click', () => {
+
     openTool(btn.dataset.tool);
+
   });
 
 });
 
+/* =========================================
+   CLOSE TOOL MODAL
+========================================= */
+
 $('#closeModal').addEventListener('click', () => {
+
   $('#toolModal').hidden = true;
+
 });
 
 $('#toolModal').addEventListener('click', (e) => {
 
   if (e.target === $('#toolModal')) {
+
     $('#toolModal').hidden = true;
+
   }
 
 });
+
+/* =========================================
+   RUN VIDEO TOOL
+========================================= */
 
 $('#runTool').addEventListener('click', async () => {
 
@@ -523,17 +698,30 @@ $('#runTool').addEventListener('click', async () => {
   };
 
   if (activeTool === 'trim') {
+
     body.start = $('#trimStart').value;
+
     body.duration = $('#trimDuration').value;
+
+    if (
+      Number(body.start) < 0 ||
+      Number(body.duration) <= 0
+    ) {
+      return toast('Enter valid trim values.');
+    }
+
   }
 
   if (activeTool === 'convert') {
+
     body.format = $('#convertFormat').value;
+
   }
 
   const btn = $('#runTool');
 
   btn.disabled = true;
+
   btn.textContent = 'Processing...';
 
   $('#toolStatus').textContent = 'Please wait...';
@@ -541,11 +729,15 @@ $('#runTool').addEventListener('click', async () => {
   try {
 
     const result = await apiJson(config.endpoint, {
+
       method: 'POST',
+
       headers: {
         'Content-Type': 'application/json'
       },
+
       body: JSON.stringify(body)
+
     });
 
     if (activeTool === 'captions') {
@@ -553,10 +745,13 @@ $('#runTool').addEventListener('click', async () => {
       const a = document.createElement('a');
 
       a.href = result.url;
+
       a.download = result.filename;
 
       document.body.appendChild(a);
+
       a.click();
+
       a.remove();
 
       $('#toolStatus').textContent = result.message;
@@ -566,16 +761,22 @@ $('#runTool').addEventListener('click', async () => {
     } else {
 
       processedUrl = result.url;
+
       currentVideoUrl = result.url;
 
       videoPlayer.src = result.url;
+
       videoPlayer.hidden = false;
+
       videoPlayer.load();
 
       embedPlayer.hidden = true;
+
       embedPlayer.removeAttribute('src');
 
-      $('#downloadTitle').textContent = 'Processed Video Ready!';
+      $('#downloadTitle').textContent =
+        'Processed Video Ready!';
+
       $('#downloadText').textContent = result.message;
 
       setDownloadEnabled(true);
@@ -587,24 +788,32 @@ $('#runTool').addEventListener('click', async () => {
     }
 
     setTimeout(() => {
+
       $('#toolModal').hidden = true;
+
     }, 900);
 
   } catch (error) {
 
+    console.error('Tool error:', error);
+
     $('#toolStatus').textContent = error.message;
+
     toast(error.message);
 
   } finally {
 
     btn.disabled = false;
+
     btn.textContent = 'Run Tool';
 
   }
 
 });
 
-// CHAT ASSISTANT
+/* =========================================
+   CHAT ASSISTANT
+========================================= */
 
 function addMessage(message, type) {
 
@@ -618,6 +827,7 @@ function addMessage(message, type) {
     const avatar = document.createElement('div');
 
     avatar.className = 'bot-avatar';
+
     avatar.textContent = '▣';
 
     row.appendChild(avatar);
@@ -639,8 +849,11 @@ function addMessage(message, type) {
     $('#chatMessages').scrollHeight;
 
   return bubble;
-
 }
+
+/* =========================================
+   CHAT FORM
+========================================= */
 
 $('#chatForm').addEventListener('submit', async (e) => {
 
@@ -667,14 +880,18 @@ $('#chatForm').addEventListener('submit', async (e) => {
       },
 
       body: JSON.stringify({
+
         question,
+
         videoName: currentVideoName,
+
         filename: currentFilename
+
       })
 
     });
 
-    pending.textContent = data.answer;
+    pending.textContent = data.answer || 'No answer received.';
 
   } catch (error) {
 
@@ -685,22 +902,38 @@ $('#chatForm').addEventListener('submit', async (e) => {
 
 });
 
-// NAVIGATION
+/* =========================================
+   EXPAND CHAT
+========================================= */
 
 $('#expandChat').addEventListener('click', () => {
+
   $('#chatPanel').classList.toggle('chat-expanded');
+
 });
 
+/* =========================================
+   ATTACH VIDEO
+========================================= */
+
 $('#attachBtn').addEventListener('click', () => {
+
   $('#videoFile').click();
+
 });
+
+/* =========================================
+   NAVIGATION
+========================================= */
 
 document.querySelectorAll('.nav-link').forEach(link => {
 
   link.addEventListener('click', () => {
 
     document.querySelectorAll('.nav-link').forEach(n => {
+
       n.classList.remove('active');
+
     });
 
     link.classList.add('active');
@@ -712,16 +945,23 @@ document.querySelectorAll('.nav-link').forEach(link => {
       $('#chatQuestion').focus();
 
       $('#chatPanel').scrollIntoView({
+
         behavior: 'smooth',
+
         block: 'center'
+
       });
 
     } else if (view === 'tools') {
 
       if (currentFilename) {
+
         openTool('trim');
+
       } else {
+
         toast('Download or upload a video first.');
+
       }
 
     } else if (view === 'downloads') {
@@ -730,11 +970,15 @@ document.querySelectorAll('.nav-link').forEach(link => {
 
     } else if (view === 'settings') {
 
-      toast('Settings are configured through server environment variables.');
+      toast(
+        'Settings are configured through server environment variables.'
+      );
 
     } else if (view === 'help') {
 
-      toast('Paste a link to preview it, then download if permitted.');
+      toast(
+        'Paste a link to preview it, then download if permitted.'
+      );
 
     }
 
@@ -742,14 +986,46 @@ document.querySelectorAll('.nav-link').forEach(link => {
 
 });
 
+/* =========================================
+   NOTIFICATIONS
+========================================= */
+
 $('#notifications').addEventListener('click', () => {
+
   toast('You are all caught up!');
+
 });
+
+/* =========================================
+   PROFILE
+========================================= */
 
 $('#profile').addEventListener('click', () => {
+
   toast('Profile settings are not configured yet.');
+
 });
 
+/* =========================================
+   PRO BUTTON
+========================================= */
+
 $('#proBtn').addEventListener('click', () => {
+
   toast('VidNest Pro plans are not connected yet.');
+
+});
+
+/* =========================================
+   APP INITIALIZATION
+========================================= */
+
+document.addEventListener('DOMContentLoaded', () => {
+
+  if (!currentFilename) {
+    setDownloadEnabled(false);
+  }
+
+  console.log('VidNest app initialized successfully.');
+
 });
